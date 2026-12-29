@@ -325,6 +325,81 @@ def foreground(rgb, plate, alpha, sigma):
     return base + (raw - base) * trust[..., None]
 
 
+# ---- 有颜色的背景：毛色里不会有多少底色的色相，拿它约束 α 和毛色 ----
+
+@dataclass
+class Cast:
+    """底色色相方向 along 上，毛色只在 low 到 high 之间；与它垂直的方向 across 上在 left 到 right 之间。"""
+    along: np.ndarray
+    across: np.ndarray
+    low: float
+    high: float
+    left: float
+    right: float
+
+    def split(self, rgb):
+        c = rgb - gray(rgb)[..., None]
+        return c @ self.along, c @ self.across
+
+    def plausible(self, q, slack=.03):
+        return (q > min(0, self.left) - slack) & (q < max(0, self.right) + slack)
+
+
+def cast(rgb, plate, core, least=.12):
+    """从身体深处的毛色量出上面的范围。底色没有明显色相（灰、白、黑）时返回 None。"""
+    b = (plate - gray(plate)[..., None])[~core].mean(0)
+    if np.linalg.norm(b) < least or core.sum() < 500:
+        return None
+    along = b / np.linalg.norm(b)
+    w = np.array(gray(np.eye(3, dtype=F)[None])[0])           # 灰度权重；色度平面与它垂直
+    across = np.cross(along, w)
+    across = (across / np.linalg.norm(across)).astype(F)
+    k = Cast(along.astype(F), across, 0, 0, 0, 0)
+    t, q = k.split(rgb[core])
+    m = np.median(q)
+    fur_ = np.abs(q - m) <= 4 * np.median(np.abs(q - m)) + .01          # 眼睛、鼻子不算毛
+    t, q = t[fur_], q[fur_]
+    k.low, k.high = (float(v) for v in np.percentile(t, (10, 90)))
+    k.left, k.right = (float(v) for v in np.percentile(q, (2, 98)))
+    return k
+
+
+def features(rgb, solid, k, slack=.04):
+    """静息姿态的原图里颜色鲜明、不像毛的地方：眼睛、鼻子。那里的蓝和粉是本来的颜色，不能当成底色修掉。
+
+    灰色和深浅不同的毛都算毛，所以范围一直放宽到没有色相为止。"""
+    t, q = k.split(rgb)
+    odd = solid & ~(k.plausible(q, slack) & (t > min(0, k.low) - slack) & (t < max(0, k.high) + slack))
+    return grow(blur(odd.astype(F), 1) > .3, 5)
+
+
+def bound(alpha, rgb, plate, k, keep=None, slack=.03, r=2):
+    """把 α 收到颜色说得通的范围里：再实就带底色，再透就会补出底色的反色。
+
+    压缩视频的色度只有一半分辨率，所以只按小窗口的平均修正，细节保持原样。"""
+    t, q = k.split(rgb)
+    b = k.split(plate)[0]
+    t, b, a = box(t, r), box(b, r), box(alpha, r)
+    most = 1 - (t - k.high) / np.maximum(b - k.high, .05)
+    least = 1 - (t - k.low) / np.maximum(b - k.low, .05)
+    want = np.clip(a, np.clip(least - slack, 0, 1), np.clip(most + slack, 0, 1))
+    ok = k.plausible(box(q, r))
+    if keep is not None:
+        ok &= ~keep
+    return np.where(ok, np.clip(alpha + want - a, 0, 1), alpha).astype(F)
+
+
+def neutral(color, alpha, k, keep=None):
+    """透出底色的毛里，还多出来或补过头的色相收回到正常范围。完全不透明的地方就是原来的颜色，不动。"""
+    t, q = k.split(color)
+    ok = k.plausible(q)
+    if keep is not None:
+        ok &= ~keep
+    thin = np.clip((1 - box(alpha, 2)) / .1, 0, 1)
+    off = np.where(ok, np.clip(t, k.low, k.high) - t, 0) * thin
+    return np.clip(color + off[..., None] * k.along, 0, 1).astype(F)
+
+
 # ---- 合在一起 ----
 
 def solidify(m, r=4):
