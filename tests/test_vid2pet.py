@@ -292,6 +292,11 @@ class Pack(Temp):
         back = (.27, .67, .35)
         self.assertTrue(all(v['ok'] for v in qa.judge(qa.blind([a] * 3, a, m['anchor'], back), qa.LIMITS).values()))
         self.assertFalse(qa.judge(qa.blind([green] * 3, a, m['anchor'], back), qa.LIMITS)['tint']['ok'])
+        patch = a.copy()                                                             # 只有脚边一小块补成了品红，平均看不出来
+        y = np.nonzero((a[..., 3] > 250).sum(1) > 60)[0][-1]
+        patch[y - 4:y, 180:188] = (190, 90, 130, 255)
+        spot = qa.judge(qa.blind([a, patch, a], a, m['anchor'], back), qa.LIMITS)
+        self.assertTrue(spot['tint']['ok'] and not spot['tint_spot']['ok'], spot)
         self.assertFalse(qa.judge(qa.blind([dull] * 3, a, m['anchor'], back), qa.LIMITS)['feature']['ok'])
 
 

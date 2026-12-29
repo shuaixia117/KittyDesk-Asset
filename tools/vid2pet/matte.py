@@ -364,10 +364,12 @@ def cast(rgb, plate, core, least=.12):
     return k
 
 
-def features(rgb, solid, k, slack=.03):
-    """静息姿态的原图里颜色超出毛色范围的地方：眼睛、鼻子。那里的蓝和粉是本来的颜色，不能当成底色修掉。"""
+def features(rgb, solid, k, slack=.04):
+    """静息姿态的原图里颜色鲜明、不像毛的地方：眼睛、鼻子。那里的蓝和粉是本来的颜色，不能当成底色修掉。
+
+    灰色和深浅不同的毛都算毛，所以范围一直放宽到没有色相为止。"""
     t, q = k.split(rgb)
-    odd = solid & ((t > k.high + slack) | (t < k.low - slack) | (q < k.left - slack) | (q > k.right + slack))
+    odd = solid & ~(k.plausible(q, slack) & (t > min(0, k.low) - slack) & (t < max(0, k.high) + slack))
     return grow(blur(odd.astype(F), 1) > .3, 5)
 
 

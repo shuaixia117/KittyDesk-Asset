@@ -7,12 +7,12 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 from . import canvas, media
-from .imgops import F, blur, fill, gradient, gray, grow
+from .imgops import F, blur, box, fill, gradient, gray, grow
 
 BACKS = {'black': (0, 0, 0), 'white': (255, 255, 255), 'gray': (128, 128, 128), 'checker': None, 'vivid': (255, 0, 170)}
 
 # 上限的来历写在 docs/video-to-pet.md。前几项对照原版动作，后几项来自合成视频实测。
-LIMITS = dict(ground_px=1.0, foot_px=1.0, start_rest=1.5, end_rest=1.5, start_end=1.5, flicker=5.0, spill=.12, tint=1.0, feature=3.0, clipped=0, empty=0, leaks=0)
+LIMITS = dict(ground_px=1.0, foot_px=1.0, start_rest=1.5, end_rest=1.5, start_end=1.5, flicker=5.0, spill=.12, tint=1.0, tint_spot=10.0, feature=3.0, clipped=0, empty=0, leaks=0)
 TRUTH_LIMITS = dict(edge_mae=12.0, hair=.80, haze=3.0, back_diff=6.0, shake_vs_truth=4.0)
 
 
@@ -79,7 +79,8 @@ def blind(frames, rest, anchor, back=None):
         r['spill'], r['spill_worst'] = round(float(np.mean(v)), 4), int(np.argmax(v))
         v = _tint(p, canvas.premultiplied(rest), np.array(back, F))
         if v:
-            r['tint'], r['tint_worst'] = round(float(np.mean(v)), 3), int(np.argmax(v))
+            r['tint'], r['tint_worst'] = round(float(np.mean([m for m, _ in v])), 3), int(np.argmax([m for m, _ in v]))
+            r['tint_spot'] = round(max(x for _, x in v), 2)
     dark = [int(((f[..., 3] > 25) & (f[..., :3].max(2) < 6)).sum()) for f in frames]
     r['near_black'] = max(dark)
     return r
@@ -139,7 +140,8 @@ def _feature(first, last, rest):
 def _tint(frames, rest, back, deep=14):
     """毛色偏向底色色相或它的反色多少，0 到 255。拿静息姿态同一圈毛的颜色范围作准。底色没有色相时不查。
 
-    上面的溢色只看半透明的边；半透明的毛被当成实的、底色混在里面时，要靠这一项。"""
+    上面的溢色只看半透明的边；半透明的毛被当成实的、底色混在里面时，要靠这一项。
+    每张给两个数：整圈平均，和最重的一小块（约 5 像素见方）。小块的色斑在平均里看不出来。"""
     d = back - gray(back[None])[0]
     if np.linalg.norm(d) < .12:
         return []
@@ -148,12 +150,16 @@ def _tint(frames, rest, back, deep=14):
     def look(p):
         a = p[..., 3]
         ring = (a > .3) & grow(a < .02, deep)
-        return _chroma(p)[ring] @ d, a[ring]
-    low, high = np.percentile(look(rest)[0], (2, 98))
+        return _chroma(p) @ d, np.where(ring, a, 0)
+    t, a = look(rest)
+    low, high = np.percentile(t[a > 0], (2, 98))
+    skip = grow((a > 0) & (np.maximum(t - high, low - t) > .04), 6)          # 原图在这里就不是毛色，比如侧面的鼻子
     out = []
     for p in frames:
         t, a = look(p)
-        out.append(float((np.maximum(np.maximum(t - high, low - t), 0) * a).sum() / a.sum() * 255))
+        a = np.where(skip, 0, a)
+        over = np.maximum(np.maximum(t - high, low - t), 0) * a * 255
+        out.append((float(over.sum() / a.sum()), float(box(over, 2).max())))
     return out
 
 
