@@ -1,0 +1,8 @@
+{
+  "id": "dd-front-blink-001",
+  "video": "runs/dd-front-blink-001/source.mp4",
+  "pack": "baseline",
+  "view": "front",
+  "action": "blink",
+  "background": "plain"
+}

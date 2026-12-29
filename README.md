@@ -1,48 +1,59 @@
-# KittyDesk Asset · 点点的动画工作室
+# KittyDesk-Asset
 
-点点的四向桌宠动画、姿态参考和 Kling 图生视频试验。桌面程序在 [KittyDesk](https://github.com/shuaixia117/KittyDesk)，这个仓库只负责动作制作与素材打包。
+KittyDesk 是面向 Windows 的桌面猫咪助手。点点在桌面上通过本地透明逐帧动画呈现。程序根据当前姿态、用户操作和桌面空间选择动作、切换朝向并控制位移。常规动画播放无需联网、调用生成模型或运行实时三维渲染器。
 
-| 面向左侧 | 正面 | 面向右侧 | 背面 |
+KittyDesk-Asset 负责角色参考、动画制作、抽帧、抠像、质量检查和打包。现有 v1.3.3 使用三维预渲染帧，新增动作计划以可灵（Kling）等工具生成视频，再离线处理为透明 PNG 序列和 pet.json。MP4 用于制作或预览，不能直接导入 KittyDesk。应用只接收符合约定的本地动画素材包。
+
+| 仓库 | 负责什么 |
+| --- | --- |
+| [KittyDesk](https://github.com/shuaixia117/KittyDesk) | 加载、解码、缓存、透明窗口、动作调度、点击、拖动和提醒 |
+| [KittyDesk-Asset](https://github.com/shuaixia117/KittyDesk-Asset)（这里） | 点点的渲染帧、参考图、动作清单、提示词，以及视频转素材和检查工具 |
+
+两个仓库都是公开的。公开可读不代表里面的形象和图片可以任意再分发，仓库没有附带许可证。
+
+| 左侧 | 正面 | 右侧 | 背面 |
 |:---:|:---:|:---:|:---:|
 | ![左侧](poses/left-rest.png) | ![正面](poses/front-rest.png) | ![右侧](poses/right-rest.png) | ![背面](poses/back-rest.png) |
 | ![左侧站姿](poses/left-stand.png) | ![正面站姿](poses/front-stand.png) | ![右侧站姿](poses/right-stand.png) | ![背面站姿](poses/back-stand.png) |
 
-[看 29 秒动画预览](examples/Diandian-Roam-v1.3.3.mp4) · [动作提示词](PROMPTS.md) · [Claude Code 工作说明](CLAUDE.md)
+[29 秒动画预览](examples/Diandian-Roam-v1.3.3.mp4) · [视频转素材](docs/video-to-pet.md) · [动作提示词](PROMPTS.md) · [开发说明](CLAUDE.md)
 
-当前基线为三维预渲染的 v1.3.3，兼容 KittyDesk 的 b77c302 版位移字段。示例视频由素材合成，尚未完成 Windows 真机验收。仓库没有已付费生成的 Kling 视频。
+**现状**　能直接用的是 v1.3.3，874 张三维预渲染帧。视频转素材的离线流程已经跑通，验证用的是由现有透明帧合成的测试视频，**还没有处理过真实的可灵视频**，仓库里也没有可灵生成的动画。素材在 KittyDesk 的 Wine 环境里验证过，没有做过 Windows 真机验收。
 
-## 还原桌宠素材
+## 还原素材包
 
-在仓库根目录执行，建议使用 Python 3.10 或更高版本。
+需要 Python 3.10 或更高版本，在仓库根目录运行：
 
 ~~~bash
 python tools/restore.py
 ~~~
 
-脚本只用标准库，校验分包、画布、清单引用和位移，生成 baseline/。已有同名目录时会退出以保护修改。将包含根 pet.json 的 baseline 目录交给支持四方向的 KittyDesk。单个 ZIP 是存储分包，不能单独导入。
+只用标准库。它会校验分包、画布、清单引用和位移，生成 `baseline/`；已有同名目录时退出，不覆盖。在 KittyDesk 的 设置 > 动作与素材 里导入 `baseline/`。`packs/` 里的单个 ZIP 是存储分包，不能单独导入。
 
-## 离线跑通眨眼试验
+## 从视频做动作
+
+另需 `ffmpeg` 和两个 Python 库：
 
 ~~~bash
 python -m pip install -r requirements.txt
-python tools/blink.py demo build/demo
 ~~~
-
-检查 build/demo/qa.json。Solo 是独立正面小样，front 是四向包中的正面组件。demo 使用旧版 13 帧，无网络调用。替换为已对齐的透明帧时执行以下命令，输出目录需全新。
 
 ~~~bash
-python tools/blink.py runs/blink/aligned build/blink-v1
+python tools/vid2pet demo build/demo
 ~~~
 
-输入为 16 fps、416 × 288 的 RGBA PNG，从 0000.png 连续编号。脚本不做视频生成和抠像。务必在深浅背景检查眼罩、毛边和接缝，自动检测不能判断猫的神态。
+`demo` 用现有的正面眨眼合成一段带灰底的 1080p 视频，再抽帧、抠像、对齐、检查，最后放进四向包的副本。大约两分钟，不联网。`build/demo/import/pack` 可以直接导入 KittyDesk。换成自己的视频怎么做、每项检查的上限怎么来的、哪些背景抠不好，见[视频转素材](docs/video-to-pet.md)。
 
-## 目录与版本
+已经有对齐好的透明帧时，用 `python tools/blink.py 帧目录 新目录` 单独打包正面眨眼。
 
-- views/ 保存四张生成式外观参考，poses/ 对应桌宠实际端点。正面的深色眼罩在画面左侧，不能用镜像代替转身。
-- packs/ 是 874 张透明帧的无损 ZIP 分包，index.json 存放 SHA-256。manifests/ 保存可直接审阅的 JSON。
-- pilot/ 包含铺灰底的正面参考和本地任务描述。默认 dry_run，连接器需在本机单独配置。
-- tools/ 为本地开发工具。baseline/、runs/、build/ 默认不跟踪。新动作先输出到独立目录，再审查和版本化，不直接覆盖基线。
+## 目录
 
-当前程序支持四向起卧、八段相邻站姿转身及左右行走。运行时使用画布锚点 (208,264)、参考体高 160。start、walk、stop 每段位移分别是 100.575、107.28、113.985 画布像素。按每帧 forward 前进，stop.enter 定义中途停止的相位。更换步态时必须重新标定。
+- `views/` 四张外观参考，`poses/` 桌宠实际的起止姿态。正面的深色眼罩在画面左侧，不能用镜像代替转身。
+- `packs/` 874 张透明帧的无损 ZIP 分包，`index.json` 存 SHA-256。`manifests/` 是可以直接审阅的清单。
+- `pilot/` 第一条试验：铺灰底的正面参考图、任务声明和转换配置。任务声明默认 `dry_run`，费用上限 0。
+- `tools/` 本地工具，`tests/` 测试，`docs/` 说明。
+- `baseline/`、`runs/`、`build/` 不跟踪。原片、逐帧序列和日志放在这里，不提交。
 
-公开仓库不存放真实相册、账号、密钥、私人备份和未审查的生成结果。
+素材包格式以 KittyDesk 的[素材规范](https://github.com/shuaixia117/KittyDesk/blob/main/docs/pet-assets.md)为准，这里不另写一份。
+
+公开仓库不放真实相册、可识别的背景、账号、密钥、签名链接、私人备份和未审查的生成结果。
