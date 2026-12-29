@@ -75,6 +75,11 @@ def _onto(a, q, shape):
     return canvas.resample(a.astype(F), shape, 1 / q.scale, -q.left / q.scale, -q.top / q.scale, 'linear')
 
 
+def _keep(i, shape):
+    """第 i 帧里眼睛和鼻子的大概位置。"""
+    return _onto(G['keep'], G['place'].then(G['cams'][i]), shape) > .5
+
+
 def _matte(i):
     """一帧的 alpha、不确定程度、底图和噪声，只存外框里的部分。"""
     rgb, st = _frame(i), G['st']
@@ -114,6 +119,8 @@ def _matte(i):
         alpha, spread, plate = matte.key(cut(rgb), cut(plate), noise, cut(mask), st)
     else:
         alpha, spread, plate = matte.fur(cut(rgb), cut(plate), noise, cut(mask), st, cut(inner), cut(outer))
+        if G['cast']:
+            alpha = matte.bound(alpha, cut(rgb), plate, G['cast'], _keep(i, shape)[box_])
     return box_, alpha, spread, plate, noise
 
 
@@ -134,6 +141,8 @@ def _finish(n):
         alpha, k = temporal.steady(alpha, spread, rgb[box_], max(noise, G['st'].quiet), others)
         mixed = float(k[(alpha > .02) & (alpha < .98)].mean()) if ((alpha > .02) & (alpha < .98)).any() else 0.0
     color = matte.foreground(rgb[box_], plate, alpha, max(noise, G['st'].quiet))
+    if G['cast'] and G['matte'] != 'key':
+        color = matte.neutral(color, alpha, G['cast'], _keep(i, rgb.shape[:2])[box_])
     a = np.zeros(rgb.shape[:2], F)
     c = np.zeros(rgb.shape, F)
     a[box_], c[box_] = alpha, color
@@ -164,7 +173,7 @@ def convert(cfg, out):
     guess = Place(**cfg['place']) if cfg['place'] else None
     given = cfg['rough'] not in ('auto', 'pose')
     G.update(st=st, size=size, pose=pose, out=out, kernel=cfg['kernel'], matte=cfg['matte'], temporal=cfg['temporal'], background=cfg['background'],
-             rough=Path(cfg['rough']) if given else cfg['rough'], plate=None, alpha=None, tight=round(size[1] / 48), loose=round(size[1] / 29))
+             rough=Path(cfg['rough']) if given else cfg['rough'], plate=None, alpha=None, cast=None, tight=round(size[1] / 48), loose=round(size[1] / 29))
     # 落位：参考帧只算一次
     mask = matte.rough(first, st)[0] if cfg['rough'] == 'auto' else image(G['rough'] / '0000.png')[..., 0] > 127 if given else None
     if mask is None and guess is None:
@@ -183,7 +192,12 @@ def convert(cfg, out):
         G['background'] = 'plate'
     tone = None
     if G['background'] == 'plain':
-        tone = [round(float(v), 4) for v in matte.surface(first, align.outside(mask, 40))[0].mean((0, 1))]
+        flat = matte.surface(first, align.outside(mask, 40))[0]
+        tone = [round(float(v), 4) for v in flat.mean((0, 1))]
+        if match >= .8:                         # 姿势对不上就不知道眼睛在哪，宁可不约束，让检查报出来
+            G['cast'] = matte.cast(first, flat, shrink(mask, round(40 * first.shape[0] / 1080)))      # 整段共用，毛色范围不逐帧变
+        if G['cast']:
+            G['keep'] = matte.features(pose[..., :3].astype(F) / 255, pose[..., 3] > 127, G['cast'])
     # 镜头：有花纹的背景看背景，纯色背景看贴地的一条
     G['ref'] = gray(first)
     G['still'] = (align.outside(mask, 40) if cfg['background'] != 'plain' else align.still_part(mask)).astype(F)
@@ -215,7 +229,7 @@ def convert(cfg, out):
                   frames=[{k: round(v, 5) for k, v in asdict(c).items()} for c in G['cams']]),
                   segment=dict(first=a, last=b, start_ms=info['pts_ms'][a], end_ms=info['pts_ms'][b], **why), fps=cfg['fps'], picks=picks, picks_ms=[info['pts_ms'][i] for i in picks],
                   durations=canvas.fps_durations(len(picks), cfg['fps']), method=cfg['matte'] if isinstance(cfg['matte'], str) else dict(external=cfg['matte'].get('name', 'command')),
-                  background=G['background'], backdrop=tone, spots=cfg.get('spots'), rough='given' if given else cfg['rough'], kernel=cfg['kernel'], settings=asdict(st), noise=[round(G['mattes'][i][4] * 255, 3) for i in picks], temporal_mix=mixed)
+                  background=G['background'], backdrop=tone, hue_guard=bool(G['cast']), spots=cfg.get('spots'), rough='given' if given else cfg['rough'], kernel=cfg['kernel'], settings=asdict(st), noise=[round(G['mattes'][i][4] * 255, 3) for i in picks], temporal_mix=mixed)
     (out / 'report.json').write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding='utf-8')
     return report
 

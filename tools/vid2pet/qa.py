@@ -7,12 +7,12 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 from . import canvas, media
-from .imgops import F, blur, fill, gradient, grow
+from .imgops import F, blur, fill, gradient, gray, grow
 
 BACKS = {'black': (0, 0, 0), 'white': (255, 255, 255), 'gray': (128, 128, 128), 'checker': None, 'vivid': (255, 0, 170)}
 
 # 上限的来历写在 docs/video-to-pet.md。前几项对照原版动作，后几项来自合成视频实测。
-LIMITS = dict(ground_px=1.0, foot_px=1.0, start_rest=1.5, end_rest=1.5, start_end=1.5, flicker=5.0, spill=.12, clipped=0, empty=0, leaks=0)
+LIMITS = dict(ground_px=1.0, foot_px=1.0, start_rest=1.5, end_rest=1.5, start_end=1.5, flicker=5.0, spill=.12, tint=1.0, feature=3.0, clipped=0, empty=0, leaks=0)
 TRUTH_LIMITS = dict(edge_mae=12.0, hair=.80, haze=3.0, back_diff=6.0, shake_vs_truth=4.0)
 
 
@@ -60,6 +60,9 @@ def blind(frames, rest, anchor, back=None):
     r['foot_px'] = round(max(abs(s) for s in step), 3)
     r['ground_to_anchor'] = round(float(np.median(ground)) - anchor['y'], 2)
     r['start_rest'], r['end_rest'], r['start_end'] = (round(mad(x, y), 3) for x, y in ((frames[0], rest), (frames[-1], rest), (frames[0], frames[-1])))
+    v = _feature(p[0], p[-1], canvas.premultiplied(rest))
+    if v is not None:
+        r['feature'] = round(v, 3)
     step = [mad(x, y) for x, y in zip(frames, frames[1:])] or [0.0]
     r['step'] = [round(s, 3) for s in step]
     r['step_max'], r['step_worst'] = round(max(step), 3), int(np.argmax(step)) + 1
@@ -71,8 +74,12 @@ def blind(frames, rest, anchor, back=None):
     shake = shake or [0.0]
     r['flicker'], r['flicker_worst'] = round(float(np.mean(shake)), 3), int(np.argmax(shake)) + 1
     if back is not None:
-        v = [_spill(q, np.array(back, F)) for q in p]
+        own = _spill(canvas.premultiplied(rest), np.array(back, F))        # 毛色本来就有深浅，原图自己也不是 0，扣掉
+        v = [max(_spill(q, np.array(back, F)) - own, 0.0) for q in p]
         r['spill'], r['spill_worst'] = round(float(np.mean(v)), 4), int(np.argmax(v))
+        v = _tint(p, canvas.premultiplied(rest), np.array(back, F))
+        if v:
+            r['tint'], r['tint_worst'] = round(float(np.mean(v)), 3), int(np.argmax(v))
     dark = [int(((f[..., 3] > 25) & (f[..., :3].max(2) < 6)).sum()) for f in frames]
     r['near_black'] = max(dark)
     return r
@@ -113,6 +120,41 @@ def _spill(p, back):
         return 0.0
     v = ((c - tone[at]) * d).sum(1)[ok] / dd[ok]
     return float(np.clip(np.mean(v), 0, 1))
+
+
+def _chroma(p):
+    c = p[..., :3] / np.maximum(p[..., 3:], .02)
+    return c - gray(c)[..., None]
+
+
+def _feature(first, last, rest):
+    """首尾两张里，眼睛和鼻子这些颜色鲜明的地方与静息姿态的色度差，0 到 255，取大的。"""
+    c = _chroma(rest)
+    hot = (np.linalg.norm(c, axis=-1) > .12) & (rest[..., 3] > .9)
+    if hot.sum() < 20:
+        return None
+    return max(float(np.linalg.norm(_chroma(p) - c, axis=-1)[hot].mean() * 255) for p in (first, last))
+
+
+def _tint(frames, rest, back, deep=14):
+    """毛色偏向底色色相或它的反色多少，0 到 255。拿静息姿态同一圈毛的颜色范围作准。底色没有色相时不查。
+
+    上面的溢色只看半透明的边；半透明的毛被当成实的、底色混在里面时，要靠这一项。"""
+    d = back - gray(back[None])[0]
+    if np.linalg.norm(d) < .12:
+        return []
+    d = d / np.linalg.norm(d)
+
+    def look(p):
+        a = p[..., 3]
+        ring = (a > .3) & grow(a < .02, deep)
+        return _chroma(p)[ring] @ d, a[ring]
+    low, high = np.percentile(look(rest)[0], (2, 98))
+    out = []
+    for p in frames:
+        t, a = look(p)
+        out.append(float((np.maximum(np.maximum(t - high, low - t), 0) * a).sum() / a.sum() * 255))
+    return out
 
 
 def judge(r, limits):

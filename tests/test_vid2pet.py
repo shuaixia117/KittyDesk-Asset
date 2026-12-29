@@ -163,6 +163,34 @@ class Matte(unittest.TestCase):
         self.assertLess(float((c[edge][:, 1] - c[edge][:, 0]).mean()), .02)   # 绿不能比红多
         self.assertGreater(float((rgb[edge][:, 1] - rgb[edge][:, 0]).mean()), .1)
 
+    def test_有颜色的底_半透明的毛不带底色_眼睛鼻子不受影响(self):
+        for back in ((.27, .67, .35), (.28, .46, .75)):
+            rgb, truth, plate = scene(back)
+            y, x = np.mgrid[0:340, 0:340]
+            r = np.hypot(y - 170, x - 170)
+            ring = ((r > 60) & (r < 88)).astype(F) * .2                          # 身体外圈透出两成背景
+            fur = np.array((.82, .76, .68), F)
+            rgb = rgb + ring[..., None] * (plate - rgb)
+            art = np.broadcast_to(fur, rgb.shape).copy()                         # 静息姿态的原图，知道眼睛鼻子在哪
+            parts = {(.45, .66, .82): np.hypot(y - 150, x - 150) < 9, (.85, .45, .55): np.hypot(y - 190, x - 170) < 9}
+            for tone, m in parts.items():
+                rgb[m] = art[m] = tone
+            st = matte.Settings()
+            mask, s, _, _ = matte.rough(rgb, st)
+            noise = matte.noise_level(rgb, ~grow(mask, 40))
+            k = matte.cast(rgb, s, shrink(mask, 40))
+            keep = matte.features(art, truth > .5, k)
+            alpha, _, _ = matte.fur(rgb, s, noise, mask, st)
+            better = matte.bound(alpha, rgb, s, k, keep)
+            inside = (r > 64) & (r < 84)
+            self.assertGreater(float(alpha[inside].mean()), .95)                 # 不约束时被当成实的
+            self.assertLess(abs(float(better[inside].mean()) - .8), .07)
+            color = matte.neutral(matte.foreground(rgb, plate, better, noise), better, k, keep)
+            self.assertLess(np.abs(color[inside].mean(0) - fur * (color[inside].mean() / fur.mean())).max(), .03)
+            for tone, m in parts.items():
+                self.assertTrue((better[m] > .99).all() and np.abs(color[m] - tone).max() < .02, (back, tone))
+        self.assertIsNone(matte.cast(rgb, np.full_like(rgb, .6), shrink(mask, 40)))   # 灰底没有色相可用
+
     def test_跨帧稳定只动看不清的毛边_变化大的地方不掺(self):
         rgb, truth, _ = scene((.59, .6, .605))
         rng = np.random.default_rng(1)
@@ -256,6 +284,15 @@ class Pack(Temp):
         r = qa.blind([a, side, np.zeros_like(a) + (a * [0, 0, 0, 0]).astype(np.uint8), dirty, edge][:2] + [dirty, edge], a, m['anchor'])
         bad = {k for k, v in qa.judge(r, qa.LIMITS).items() if not v['ok']}
         self.assertTrue({'foot_px', 'leaks', 'clipped'} <= bad, (bad, r))
+        green, dull = a.copy(), a.copy()
+        thin = (a[..., 3] > 30) & grow(a[..., 3] < 5, 8)
+        green[thin, 1] = np.minimum(green[thin, 1].astype(int) + 25, 255)            # 毛边整圈发绿
+        dull[..., :3] = a[..., :3].mean(2, keepdims=True)                            # 眼睛鼻子没了颜色
+        dull[a[..., 3] == 0] = 0
+        back = (.27, .67, .35)
+        self.assertTrue(all(v['ok'] for v in qa.judge(qa.blind([a] * 3, a, m['anchor'], back), qa.LIMITS).values()))
+        self.assertFalse(qa.judge(qa.blind([green] * 3, a, m['anchor'], back), qa.LIMITS)['tint']['ok'])
+        self.assertFalse(qa.judge(qa.blind([dull] * 3, a, m['anchor'], back), qa.LIMITS)['feature']['ok'])
 
 
 class Whole(Temp):
@@ -279,7 +316,7 @@ class Whole(Temp):
         self.assertAlmostEqual(r['place']['scale'], self.place.scale, 2)
         self.assertLess(abs(r['place']['left'] - self.place.left) + abs(r['place']['top'] - self.place.top), .3)
         o = check(self.dir / 'out', self.base, self.home / 'hidden')
-        limits = {**qa.LIMITS, **qa.TRUTH_LIMITS, 'back_diff': 7.0, 'shake_vs_truth': 6.0}     # 分辨率减半，这两项达不到正式上限（实测 6.1 和 5.1），只防退步
+        limits = {**qa.LIMITS, **qa.TRUTH_LIMITS, 'back_diff': 7.0, 'shake_vs_truth': 6.0, 'feature': 4.0}   # 分辨率减半，这三项达不到正式上限（实测 6.1、5.1、3.1），只防退步
         self.assertEqual([k for k, v in (o['checks'] | o['truth']).items() if k in limits and not qa.judge({k: v}, limits)[k]['ok']], [], o['verdict'])
         self.assertTrue((self.dir / 'out/closeups.png').is_file() and (self.dir / 'out/compare.mp4').is_file())
         self.assertEqual(pack.build(self.dir / 'out', self.base, self.dir / 'pack')['turns'], 8)
