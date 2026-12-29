@@ -1,0 +1,12 @@
+{
+  "id":"dd-front-blink-001",
+  "mode":"dry_run",
+  "provider":"Kling via user-configured connector",
+  "input":"pilot/front-rest.png",
+  "allowed_inputs":["pilot/front-rest.png"],
+  "max_paid_jobs":0,
+  "prompt":"固定机位，一只长毛布偶猫正面趴卧。以输入图中的同一只猫为准。画面左边的眼周有深咖色大色块，画面右边眼周更浅，两眼冰蓝，鼻梁白色，粉鼻，胸毛奶白。安静停顿，双眼同步柔和地闭合一次，短暂停留，再缓缓睁开，回到起始表情。耳、四爪、尾巴、身体位置及外轮廓稳定。灰色无纹理背景全程不变，均匀柔光，固定焦距，保留全身和周围留白。",
+  "avoid":"镜头移动、推拉、画面左右反转、眼周色块交换、换脸、起身、张嘴、瞳色改变、背景变化、配饰、字幕、硬投影、增加肢体、毛发闪烁",
+  "delivery":{"view":"front","action":"blink","fps":16,"canvas":[416,288],"anchor":[208,264],"bodyHeight":160,"alpha":"straight RGBA PNG","loop":false,"next":"idle"},
+  "provider_fields_to_resolve":["model","duration","ratio","image input method","end-frame support","estimated cost","job status method","download expiry"]
+}

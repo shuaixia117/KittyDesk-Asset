@@ -1,0 +1,461 @@
+{
+ "name": "点点 · 背面",
+ "prototype": true,
+ "canvasWidth": 416,
+ "canvasHeight": 288,
+ "bodyHeight": 160,
+ "anchor": {
+  "x": 208,
+  "y": 264
+ },
+ "facing": "right",
+ "actions": {
+  "idle": {
+   "frames": [
+    {
+     "file": "frames/000.png",
+     "ms": 150
+    },
+    {
+     "file": "frames/001.png",
+     "ms": 150
+    },
+    {
+     "file": "frames/002.png",
+     "ms": 150
+    },
+    {
+     "file": "frames/003.png",
+     "ms": 150
+    },
+    {
+     "file": "frames/004.png",
+     "ms": 150
+    },
+    {
+     "file": "frames/005.png",
+     "ms": 150
+    },
+    {
+     "file": "frames/004.png",
+     "ms": 150
+    },
+    {
+     "file": "frames/003.png",
+     "ms": 150
+    },
+    {
+     "file": "frames/002.png",
+     "ms": 150
+    },
+    {
+     "file": "frames/001.png",
+     "ms": 150
+    },
+    {
+     "file": "frames/000.png",
+     "ms": 150
+    }
+   ],
+   "loop": true,
+   "zones": {
+    "rear": {
+     "x": 151,
+     "y": 165,
+     "w": 114,
+     "h": 93
+    }
+   },
+   "restMs": [
+    1800,
+    4200
+   ]
+  },
+  "rise": {
+   "frames": [
+    {
+     "file": "motion/rise/000.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/rise/001.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/rise/002.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/rise/003.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/rise/004.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/rise/005.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/rise/006.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/rise/007.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/rise/008.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/rise/009.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/rise/010.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/rise/011.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/rise/012.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/rise/013.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/rise/014.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/rise/015.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/rise/016.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/rise/017.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/rise/018.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/rise/019.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/rise/020.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/rise/021.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/rise/022.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/rise/023.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/rise/024.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/rise/025.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/rise/026.png",
+     "ms": 62
+    }
+   ],
+   "loop": false
+  },
+  "settle": {
+   "frames": [
+    {
+     "file": "motion/settle/000.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/settle/001.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/settle/002.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/settle/003.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/settle/004.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/settle/005.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/settle/006.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/settle/007.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/settle/008.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/settle/009.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/settle/010.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/settle/011.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/settle/012.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/settle/013.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/settle/014.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/settle/015.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/settle/016.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/settle/017.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/settle/018.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/settle/019.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/settle/020.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/settle/021.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/settle/022.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/settle/023.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/settle/024.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/settle/025.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/settle/026.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/settle/027.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/settle/028.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/settle/029.png",
+     "ms": 63
+    }
+   ],
+   "loop": false
+  }
+ },
+ "turns": {
+  "right": {
+   "standing": true,
+   "frames": [
+    {
+     "file": "motion/turn-right/000.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/turn-right/001.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/turn-right/002.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/turn-right/003.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/turn-right/004.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/turn-right/005.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/turn-right/006.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/turn-right/007.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/turn-right/008.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/turn-right/009.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/turn-right/010.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/turn-right/011.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/turn-right/012.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/turn-right/013.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/turn-right/014.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/turn-right/015.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/turn-right/016.png",
+     "ms": 62
+    }
+   ]
+  },
+  "left": {
+   "standing": true,
+   "frames": [
+    {
+     "file": "motion/turn-left/000.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/turn-left/001.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/turn-left/002.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/turn-left/003.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/turn-left/004.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/turn-left/005.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/turn-left/006.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/turn-left/007.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/turn-left/008.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/turn-left/009.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/turn-left/010.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/turn-left/011.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/turn-left/012.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/turn-left/013.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/turn-left/014.png",
+     "ms": 62
+    },
+    {
+     "file": "motion/turn-left/015.png",
+     "ms": 63
+    },
+    {
+     "file": "motion/turn-left/016.png",
+     "ms": 62
+    }
+   ]
+  }
+ }
+}

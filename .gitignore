@@ -26,3 +26,6 @@ history/
 runs/
 build/
 dist/
+!packs/*.zip
+
+baseline/

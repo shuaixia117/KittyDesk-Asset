@@ -1,0 +1,11 @@
+{
+ "name": "点点 · 四向起卧 1.3.3",
+ "prototype": true,
+ "defaultView": "right",
+ "views": {
+  "right": "right",
+  "front": "front",
+  "back": "back",
+  "left": "left"
+ }
+}
