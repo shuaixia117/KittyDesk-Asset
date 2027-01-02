@@ -66,20 +66,27 @@ python tools/vid2pet pack build/blink-a build/blink-a-import
 
 新画风没有旧素材可对位，用另一种配置。画布直接取视频里的一块，第一帧就是静息姿态，同一套机位的后续动作沿用同样的 `crop` 和 `anchor`。
 
+[pilot/A01-慢眨眼.json](../pilot/A01-慢眨眼.json) 是第一条，用可灵生成的蓝幕视频做成：
+
 ~~~json
 {
-  "id": "A01",
-  "video": "runs/A01/source.mp4",
-  "view": "front", "action": "blink",
+  "id": "A01-慢眨眼",
+  "video": "runs/A01-慢眨眼/source.mp4",
+  "view": "front",
+  "action": "blink",
   "look": {
-    "name": "新形象", "crop": [2, 2, 1280, 720],
-    "anchor": { "x": 650, "y": 667 }, "bodyHeight": 601,
+    "name": "A01-慢眨眼",
+    "crop": [2, 2, 1280, 720],
+    "anchor": { "x": 650, "y": 667 },
+    "bodyHeight": 601,
     "zones": { "head": { "x": 462, "y": 62, "w": 350, "h": 318 } }
   },
   "parts": [[0, 1438], [2729, 4750]],
   "overlap": 6
 }
 ~~~
+
+动作、配置、`runs/` 里的目录和素材包都叫 `AXX-动作名称`，比如 `A01-慢眨眼`。`pet.json` 里的动作 ID 仍按素材规范写，慢眨眼是 `blink`。
 
 `parts` 是要留下的时间段，毫秒。相邻两段在 `overlap` 张里重叠，先按运动对齐再过渡。`convert` 和 `pack` 的用法不变，打出来是独立的一份素材包。
 

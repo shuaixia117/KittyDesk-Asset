@@ -1,0 +1,15 @@
+{
+  "id": "A01-慢眨眼",
+  "video": "runs/A01-慢眨眼/source.mp4",
+  "view": "front",
+  "action": "blink",
+  "look": {
+    "name": "A01-慢眨眼",
+    "crop": [2, 2, 1280, 720],
+    "anchor": { "x": 650, "y": 667 },
+    "bodyHeight": 601,
+    "zones": { "head": { "x": 462, "y": 62, "w": 350, "h": 318 } }
+  },
+  "parts": [[0, 1438], [2729, 4750]],
+  "overlap": 6
+}
