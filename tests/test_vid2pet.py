@@ -14,7 +14,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'tools')]
 import restore                                                               # noqa: E402
-from vid2pet import align, canvas, clip, matte, media, pack, pipeline, qa, synth, temporal   # noqa: E402
+from vid2pet import align, canvas, clip, look, matte, media, pack, pipeline, qa, screen, synth, temporal   # noqa: E402
 from vid2pet.__main__ import check                                            # noqa: E402
 from vid2pet.imgops import F, blur, fill, grow, label, shrink                 # noqa: E402
 
@@ -205,6 +205,80 @@ class Matte(unittest.TestCase):
         moved[:, 60:100] = .2                                                # 前一帧这里被挡住
         held, mix = temporal.steady(shaky[0], unsure, rgb, .004, [(np.zeros_like(truth), moved)])
         self.assertLess(float(mix[:, 66:94].max()), .02)
+
+
+class Screen(Temp):
+    """真实蓝幕才有的情况：墙脚的暗带、脚下的影子、与底色同色的眼睛、离身体很远的胡须。"""
+    def frame(self, closed=0.0, drop=0.0):
+        h, w = 300, 420
+        y, x = np.mgrid[0:h, 0:w].astype(F) + .5
+        band = 1 - .3 * np.exp(-((y - 190) / 25) ** 2) + .12 * (y > 215)
+        back = np.array((.14, .42, .68), F) * band[..., None]
+        back = back * (1 - .6 * np.exp(-((y - 252) / 9) ** 2) * np.clip((90 - np.abs(x - 210)) / 25, 0, 1))[..., None]
+        r = np.hypot((x - 210) / 1.1, y - 165 - drop)
+        a = np.clip((82 - r) / 2.5 + .5, 0, 1) * (y < 249)
+        hair = np.exp(-((y - 130 - .1 * (x - 300)) / .8) ** 2) * (x > 285) * (x < 345) * .6
+        rng = np.random.default_rng(4)
+        fur = np.array((.84, .78, .7), F) * (1 + .05 * blur(rng.normal(0, 1, (h, w)).astype(F), 1.5) / .2)[..., None]
+        eye = np.hypot(x - 180, y - 140 - drop) < 10 * (1 - closed) + .01
+        fur[eye] = (.2, .45, .72)
+        alpha = np.maximum(a, hair).astype(F)
+        rgb = fur * alpha[..., None] + back * (1 - alpha[..., None]) + rng.normal(0, .003, (h, w, 3))
+        return np.clip(rgb, 0, 1).astype(F), alpha, eye, hair > .4
+
+    def test_暗带和影子都算背景_眼睛不动_胡须不断(self):
+        rgb, truth, eye, whisker = self.frame()
+        st = matte.scaled(matte.Settings(), 300 / 1080)
+        ring = np.ones(rgb.shape[:2], bool)
+        ring[12:-12, 12:-12] = False
+        along = screen.hue(rgb, ring)
+        mask, plate, sigma, _ = screen.by_hue(rgb, ring, along, st)
+        self.assertGreater(float((mask & (truth > .5)).sum() / (mask | (truth > .5)).sum()), .95)
+        sc = screen.scene(rgb, plate, mask, along, 20)
+        alpha, _, p, solid = screen.fur(rgb, plate, max(sigma, .004), mask, sc, st)
+        below = np.zeros_like(mask)
+        below[254:] = True
+        self.assertLess(float(alpha[below].mean()), .01)
+        self.assertLess(float(np.abs(alpha - truth)[grow(mask, 3)].mean()), .05)
+        column = (alpha * whisker)[:, 292:340].max(0)
+        self.assertGreater(float(column.min()), .15, '胡须断了')
+        c = screen.colour(rgb, p, alpha, solid, sc)
+        self.assertTrue((alpha[eye] > .999).all() and np.abs(c[eye] - rgb[eye]).max() < 1e-6)
+        t = (c - (c @ np.array([.299, .587, .114], F))[..., None]) @ along
+        self.assertLess(float(t[(alpha > .3) & ~grow(eye, 2)].max()), .06)                  # 毛边不带蓝
+
+    def test_时间轴_两段在闭眼时重叠(self):
+        pts = np.arange(121) * 1000 / 24
+        jobs = look.timeline(pts, [[0, 1083], [3125, 5000]], 16, 6)
+        self.assertEqual(sum(len(j) == 3 for j in jobs), 6)
+        self.assertEqual((jobs[0], jobs[-1]), ((0,), (120,)))
+        k = [j[2] for j in jobs if len(j) == 3]
+        self.assertTrue(k == sorted(k) and 0 < k[0] < .1 and .9 < k[-1] < 1)
+        self.assertEqual(len(look.timeline(pts, [[0, 5000]], 16, 0)), 81)
+
+    def test_对齐过渡_不出重影(self):
+        a = np.dstack([self.frame()[0], self.frame()[1]])
+        b = np.dstack([self.frame(drop=6)[0], self.frame(drop=6)[1]])
+        for p in (a, b):
+            p[..., :3] *= p[..., 3:]
+        mid = look.blend(a, b, .5)
+        want = self.frame(drop=3)[1]
+        plain = .5 * (a + b)
+        top = slice(60, 110)                                                                # 头顶：直接叠加会有两道边
+        self.assertLess(float(np.abs(mid[top, 150:270, 3] - want[top, 150:270]).mean()), .6 * float(np.abs(plain[top, 150:270, 3] - want[top, 150:270]).mean()))
+
+    def test_从蓝幕视频到新素材包(self):
+        frames = [np.round(self.frame(closed=min(1, max(0, 1 - abs(n - 12) / 6)))[0] * 255).astype(np.uint8) for n in range(25)]
+        media.encode(self.dir / 'v.mp4', frames, [1000 / 24] * 25, crf=12)
+        cfg = look.settle(dict(video='v.mp4', view='front', action='blink', parts=[[0, 1000]], look=dict(name='试', crop=[10, 20, 400, 260], anchor=dict(x=200, y=229), bodyHeight=166)), self.dir)
+        r = look.convert(cfg, self.dir / 'out')
+        self.assertLess(r['camera']['checked_px'], .3)
+        p = look.pack(self.dir / 'out', self.dir / 'pack')
+        m = pack.read_json(self.dir / 'pack/pet.json')
+        self.assertEqual((p['frames'], len(m['actions']['blink']['frames']), m['actions']['blink']['next']), (18, 17, 'idle'))
+        self.assertEqual((self.dir / 'pack/idle/000.png').read_bytes(), (self.dir / 'pack/blink/000.png').read_bytes())
+        b = qa.blind([qa.read(f) for f in sorted((self.dir / 'out/aligned').glob('*.png'))], qa.read(self.dir / 'out/rest.png'), m['anchor'])
+        self.assertEqual((b['empty'], b['leaks'], b['ground_px']), ([], 0, 0.0))
 
 
 class Video(Temp):

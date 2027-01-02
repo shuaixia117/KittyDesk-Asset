@@ -14,7 +14,7 @@ from pathlib import Path
 
 if __package__ in (None, ''):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from vid2pet import media, pack, pipeline, qa, synth   # noqa: E402
+from vid2pet import look, media, pack, pipeline, qa, synth   # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -126,6 +126,11 @@ def main():
     elif args.cmd == 'synth':
         print(synth.make(baseline(args), args.view, args.action, new(args.out), args.background, hairs=args.hairs, shadow=args.shadow))
     elif args.cmd == 'convert':
+        cfg = json.loads(Path(args.config).read_text(encoding='utf-8-sig'))
+        if 'look' in cfg:                            # 新形象：没有旧素材可对位，用绿幕或蓝幕的真实视频起头
+            r = look.convert(look.settle(cfg, ROOT), new(args.out))
+            show({k: r[k] for k in ('id', 'canvas', 'anchor', 'parts', 'overlap', 'camera')} | dict(frames=len(r['jobs']), ms=sum(r['durations'])))
+            return
         r = pipeline.convert(settle(pipeline.load_config(args.config)), new(args.out))
         show({k: r[k] for k in ('id', 'place', 'picks', 'durations', 'method')} | dict(segment={k: v for k, v in r['segment'].items() if k != 'motion'}))
     elif args.cmd == 'check':
@@ -133,7 +138,8 @@ def main():
         show(dict(passed=o['passed'], verdict=o['verdict']))
         sys.exit(0 if o['passed'] else 1)
     elif args.cmd == 'pack':
-        show(package(args.result, baseline(args), new(args.out), args.force))
+        r = pack.read_json(Path(args.result) / 'report.json')
+        show(look.pack(args.result, new(args.out)) if 'look' in r else package(args.result, baseline(args), new(args.out), args.force))
     else:
         demo(args)
 
